@@ -26,7 +26,33 @@
       width: 100%;
     }
     h2 { margin: 0 0 6px; font-size: 20px; color: #facc15; }
-    p.sub { margin: 0 0 16px; font-size: 13px; color: #cbd5e1; line-height: 1.45; }
+    p.sub { margin: 0 0 14px; font-size: 13px; color: #cbd5e1; line-height: 1.45; }
+    .founder-banner {
+      background: rgba(250, 204, 21, 0.12);
+      border: 1px solid rgba(250, 204, 21, 0.45);
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-bottom: 16px;
+      font-size: 13px;
+      color: #fef08a;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .founder-banner.sold-out {
+      background: rgba(148, 163, 184, 0.12);
+      border-color: #475569;
+      color: #cbd5e1;
+    }
+    .founder-count {
+      font-weight: 700;
+      color: #facc15;
+      white-space: nowrap;
+    }
+    .founder-banner.sold-out .founder-count {
+      color: #94a3b8;
+    }
     label { display: block; font-size: 12px; font-weight: 600; color: #94a3b8; margin-bottom: 6px; }
     input {
       width: 100%;
@@ -75,6 +101,11 @@
     <h2>Upgrade Freight &amp; Profit</h2>
     <p class="sub">Confirm your account email and ID below, then choose your plan to complete checkout.</p>
 
+    <div id="founderBanner" class="founder-banner" style="display: none;">
+      <span id="founderLabel">Founder Launch Offer</span>
+      <span id="founderCount" class="founder-count"></span>
+    </div>
+
     <label for="emailInput">App Account Email (Required)</label>
     <input id="emailInput" type="email" placeholder="you@example.com" required />
 
@@ -108,11 +139,44 @@
     if (params.get('email')) document.getElementById('emailInput').value = params.get('email');
     if (params.get('uid')) document.getElementById('uidInput').value = params.get('uid');
 
+    async function loadFounderSpots() {
+      try {
+        const res = await fetch(
+          'https://firestore.googleapis.com/v1/projects/freight-and-profit/databases/(default)/documents/app_config/launch_status'
+        );
+        if (!res.ok) return;
+        const doc = await res.json();
+        const fields = doc.fields || {};
+        const claimed = Number(fields.founderSpotsClaimed?.integerValue ?? fields.founderSpotsClaimed?.doubleValue ?? 0);
+        const cap = Number(fields.founderSpotCap?.integerValue ?? fields.founderSpotCap?.doubleValue ?? 50);
+        const remaining = Math.max(0, cap - claimed);
+
+        const banner = document.getElementById('founderBanner');
+        const label = document.getElementById('founderLabel');
+        const count = document.getElementById('founderCount');
+
+        if (remaining > 0) {
+          label.textContent = 'Founder Launch Spots';
+          count.textContent = remaining + ' of ' + cap + ' left';
+          banner.classList.remove('sold-out');
+        } else {
+          label.textContent = 'Founder Launch Spots';
+          count.textContent = 'All ' + cap + ' claimed';
+          banner.classList.add('sold-out');
+        }
+        banner.style.display = 'flex';
+      } catch (e) {
+      }
+    }
+
+    loadFounderSpots();
+
     Paddle.Initialize({
       token: 'live_6d1c9d033eb61a3a642d45e31d3',
       eventCallback: function(data) {
         if (data.name === 'checkout.completed') {
           document.getElementById('msg').textContent = 'Payment confirmed! Return to the Freight & Profit app and tap Refresh Account Status.';
+          setTimeout(loadFounderSpots, 1500);
         }
       }
     });
