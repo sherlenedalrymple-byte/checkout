@@ -3,7 +3,7 @@
 <head>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Upgrade Freight &amp; Profit</title>
-  <script src="https://paddle.com"></script>
+  <script src="https://cdn.paddle.com/paddle/v2/paddle.js"></script>
   <style>
     * { box-sizing: border-box; }
     body {
@@ -97,9 +97,9 @@
     <div id="msg"></div>
 
     <div class="legal">
-      <a href="https://freightandprofit.com" target="_blank">Terms of Service</a> &middot;
-      <a href="https://freightandprofit.com" target="_blank">Privacy Policy</a> &middot;
-      <a href="https://freightandprofit.com" target="_blank">Refund Policy</a>
+      <a href="https://freightandprofit.com/terms-of-service" target="_blank">Terms of Service</a> &middot;
+      <a href="https://freightandprofit.com/privacy-policy" target="_blank">Privacy Policy</a> &middot;
+      <a href="https://freightandprofit.com/refund-policy" target="_blank">Refund Policy</a>
     </div>
   </div>
 
@@ -108,14 +108,22 @@
     if (params.get('email')) document.getElementById('emailInput').value = params.get('email');
     if (params.get('uid')) document.getElementById('uidInput').value = params.get('uid');
 
-    Paddle.Initialize({
-      token: 'live_6d1c9d033eb61a3a642d45e31d3',
-      eventCallback: function(data) {
-        if (data.name === 'checkout.completed') {
-          document.getElementById('msg').textContent = 'Payment confirmed! Return to the Freight & Profit app and tap Refresh Account Status.';
-        }
+    let paddleReady = false;
+    try {
+      if (typeof Paddle !== 'undefined') {
+        Paddle.Initialize({
+          token: 'live_6d1c9d033eb61a3a642d45e31d3',
+          eventCallback: function(data) {
+            if (data && data.name === 'checkout.completed') {
+              document.getElementById('msg').textContent = 'Payment confirmed! Return to the Freight & Profit app and tap Refresh Account Status.';
+            }
+          }
+        });
+        paddleReady = true;
       }
-    });
+    } catch (err) {
+      console.error('Paddle initialization failed:', err);
+    }
 
     function startCheckout(priceId) {
       const email = document.getElementById('emailInput').value.trim();
@@ -124,19 +132,28 @@
         alert('Please enter the email address registered on your Freight & Profit account first.');
         return;
       }
-      const options = {
-        items: [{ priceId: priceId, quantity: 1 }],
-        customer: { email: email },
-        settings: {
-          displayMode: 'overlay',
-          theme: 'dark',
-          locale: 'en'
-        }
-      };
-      if (uid) {
-        options.customData = { userId: uid };
+      if (!paddleReady || typeof Paddle === 'undefined') {
+        alert('Checkout is still loading or blocked by your browser. Please refresh the page and try again.');
+        return;
       }
-      Paddle.Checkout.open(options);
+      try {
+        const options = {
+          items: [{ priceId: priceId, quantity: 1 }],
+          customer: { email: email },
+          settings: {
+            displayMode: 'overlay',
+            theme: 'dark',
+            locale: 'en'
+          }
+        };
+        if (uid) {
+          options.customData = { userId: uid };
+        }
+        Paddle.Checkout.open(options);
+      } catch (err) {
+        console.error('Paddle checkout error:', err);
+        alert('Unable to open checkout right now. Please check your connection and try again.');
+      }
     }
   </script>
 </body>
